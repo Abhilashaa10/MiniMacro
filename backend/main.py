@@ -6,6 +6,8 @@ from macro import run_macro
 
 app = FastAPI()
 
+#uvicorn main:app --reload
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
