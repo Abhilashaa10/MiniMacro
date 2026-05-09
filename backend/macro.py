@@ -17,6 +17,9 @@
 # ✔ Two-pass macroprocessor
 # ✔ MNT (Macro Name Table)
 # ✔ MDT (Macro Definition Table)
+# ✔ PNTAB (Parameter Name Table)
+# ✔ KPDTAB (Keyword Parameter Default Table)
+# ✔ ALA (Argument List Array)
 # ✔ Parameter handling
 # ✔ Macro expansion
 # ✔ Error handling
@@ -31,6 +34,12 @@
 
 MNT = {}          # Macro Name Table
 MDT = []          # Macro Definition Table
+
+PNTAB = {}        # Parameter Name Table
+KPDTAB = {}       # Keyword Parameter Default Table
+
+ALA = []          # Argument List Array
+
 expanded_code = []
 
 
@@ -122,7 +131,32 @@ def pass1(program_lines):
 
                 parameters = parts[2].split(",")
 
-            print(f"Parameters : {parameters}")
+            # =================================================
+            # STORE PARAMETERS IN PNTAB
+            # =================================================
+
+            PNTAB[macro_name] = []
+
+            for param in parameters:
+
+                # --------------------------------------------
+                # Keyword parameter support
+                # Example:
+                # &A=10
+                # --------------------------------------------
+                if "=" in param:
+
+                    pname, default = param.split("=")
+
+                    PNTAB[macro_name].append(pname)
+
+                    KPDTAB[pname] = default
+
+                else:
+
+                    PNTAB[macro_name].append(param)
+
+            print(f"Parameters : {PNTAB[macro_name]}")
 
             # ------------------------------------------------
             # Store MNT Entry
@@ -131,7 +165,8 @@ def pass1(program_lines):
 
             MNT[macro_name] = {
 
-                "params": parameters,
+                "params": PNTAB[macro_name],
+
                 "mdt_index": mdt_pointer
 
             }
@@ -213,6 +248,64 @@ def print_mdt():
     for index, line in enumerate(MDT):
 
         print(f"{index} -> {line}")
+
+
+# ============================================================
+# PRINT PNTAB
+# ============================================================
+
+def print_pntab():
+
+    print_heading("PARAMETER NAME TABLE (PNTAB)")
+
+    if len(PNTAB) == 0:
+
+        print("PNTAB Empty")
+        return
+
+    for macro in PNTAB:
+
+        print(f"\nMacro : {macro}")
+
+        for index, param in enumerate(PNTAB[macro], start=1):
+
+            print(f"{index} -> {param}")
+
+
+# ============================================================
+# PRINT KPDTAB
+# ============================================================
+
+def print_kpdtab():
+
+    print_heading("KEYWORD PARAMETER DEFAULT TABLE (KPDTAB)")
+
+    if len(KPDTAB) == 0:
+
+        print("No Keyword Parameters")
+        return
+
+    for key in KPDTAB:
+
+        print(f"{key} -> Default = {KPDTAB[key]}")
+
+
+# ============================================================
+# PRINT ALA
+# ============================================================
+
+def print_ala():
+
+    print_heading("ARGUMENT LIST ARRAY (ALA)")
+
+    if len(ALA) == 0:
+
+        print("ALA Empty")
+        return
+
+    for entry in ALA:
+
+        print(f"{entry['formal']} -> {entry['actual']}")
 
 
 # ============================================================
@@ -310,9 +403,27 @@ def pass2(program_lines):
                 # --------------------------------------------
                 param_map = {}
 
+                local_ala = []
+
                 for j in range(len(formal_params)):
 
                     param_map[formal_params[j]] = actual_params[j]
+
+                    # ========================================
+                    # STORE IN ALA
+                    # ========================================
+
+                    ala_entry = {
+
+                        "formal": formal_params[j],
+
+                        "actual": actual_params[j]
+
+                    }
+
+                    local_ala.append(ala_entry)
+
+                    ALA.append(ala_entry)
 
                 print("Parameter Mapping :")
 
@@ -429,6 +540,10 @@ Type DONE to finish input
 
     print_mdt()
 
+    print_pntab()
+
+    print_kpdtab()
+
     # --------------------------------------------------------
     # Execute Pass 2
     # --------------------------------------------------------
@@ -438,6 +553,11 @@ Type DONE to finish input
 
         print("\nProgram Terminated Due To Errors")
         return
+
+    # --------------------------------------------------------
+    # Print ALA
+    # --------------------------------------------------------
+    print_ala()
 
     # --------------------------------------------------------
     # Print Expanded Program
@@ -451,4 +571,94 @@ Type DONE to finish input
 # DRIVER CODE
 # ============================================================
 
-main()
+# ============================================================
+# FUNCTION FOR FASTAPI
+# ============================================================
+
+# ============================================================
+# FUNCTION FOR FASTAPI
+# ============================================================
+
+def run_macro(code):
+
+    global MNT
+    global MDT
+    global PNTAB
+    global KPDTAB
+    global ALA
+    global expanded_code
+
+    # --------------------------------------------------------
+    # RESET TABLES
+    # --------------------------------------------------------
+
+    MNT = {}
+    MDT = []
+
+    PNTAB = {}
+    KPDTAB = {}
+
+    ALA = []
+
+    expanded_code = []
+
+    # --------------------------------------------------------
+    # SPLIT INPUT CODE
+    # --------------------------------------------------------
+
+    program_lines = code.splitlines()
+
+    # --------------------------------------------------------
+    # RUN PASS 1
+    # --------------------------------------------------------
+
+    success = pass1(program_lines)
+
+    if not success:
+
+        return {
+
+            "error": "Pass 1 Failed"
+        }
+
+    # --------------------------------------------------------
+    # RUN PASS 2
+    # --------------------------------------------------------
+
+    success = pass2(program_lines)
+
+    if not success:
+
+        return {
+
+            "error": "Pass 2 Failed"
+        }
+
+    # --------------------------------------------------------
+    # RETURN ALL TABLES
+    # --------------------------------------------------------
+
+    return {
+
+        "MNT": MNT,
+
+        "MDT": MDT,
+
+        "PNTAB": PNTAB,
+
+        "KPDTAB": KPDTAB,
+
+        "ALA": ALA,
+
+        "expanded_code": expanded_code
+
+    }
+
+
+# ============================================================
+# DRIVER CODE
+# ============================================================
+
+if __name__ == "__main__":
+
+    main()
